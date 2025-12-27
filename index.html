@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hero Quest Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+        body { background-color: #0f172a; color: white; font-family: sans-serif; padding-bottom: 100px; overflow-x: hidden; }
+        .rpg-font { font-family: 'Press Start 2P', cursive; }
+        .pixel-border { border: 4px solid #334155; border-style: outset; box-shadow: 4px 4px 0px #000; }
+        .tab-active { color: #60a5fa; border-top: 4px solid #60a5fa; background: #1e293b; }
+        
+        .year-grid { display: grid; grid-template-columns: repeat(31, 1fr); gap: 2px; overflow-x: auto; padding-bottom: 10px; }
+        .day-sq { width: 10px; height: 10px; border-radius: 1px; flex-shrink: 0; }
+        .status-none { background: #7f1d1d; } 
+        .status-partial { background: #ea580c; } 
+        .status-full { background: #16a34a; } 
+        .status-future { background: #1e293b; }
+
+        .hidden { display: none !important; }
+        ::-webkit-scrollbar { height: 4px; }
+        ::-webkit-scrollbar-thumb { background: #334155; }
+    </style>
+</head>
+<body class="p-4 flex flex-col items-center">
+
+    <div class="w-full max-w-md bg-slate-800 p-4 rounded-lg pixel-border mb-4 sticky top-0 z-50">
+        <div class="flex justify-between items-center mb-2">
+            <div>
+                <span class="rpg-font text-[10px] text-yellow-400">LVL <span id="level">1</span></span>
+                <span id="streak-display" class="ml-3 text-[10px] text-orange-500">🔥 0</span>
+            </div>
+            <span id="xp-display" class="text-[8px] rpg-font">0/100 XP</span>
+        </div>
+        <div class="w-full bg-gray-900 h-3 border-2 border-slate-700">
+            <div id="xp-bar" class="bg-blue-500 h-full transition-all" style="width: 0%"></div>
+        </div>
+    </div>
+
+    <main class="w-full max-w-md space-y-4">
+        
+        <div id="tab-dailies" class="tab-content">
+            <div id="daily-check-in" class="bg-slate-800 p-4 rounded-lg pixel-border mb-6">
+                <p class="rpg-font text-[8px] text-orange-400 mb-3 uppercase">Check-in</p>
+                <div class="flex gap-2 mb-3">
+                    <input id="log-weight" type="number" step="0.1" placeholder="Kg" class="w-1/2 bg-slate-900 p-2 rounded text-white text-sm outline-none">
+                    <input id="log-rating" type="number" placeholder="Mood/10" class="w-1/2 bg-slate-900 p-2 rounded text-white text-sm outline-none">
+                </div>
+                <button onclick="logDailyStats()" class="w-full bg-orange-600 py-2 rounded rpg-font text-[8px] active:scale-95 transition-transform">LOG ENTRY (+50XP)</button>
+            </div>
+            <div id="quest-list" class="space-y-3"></div>
+        </div>
+
+        <div id="tab-goals" class="tab-content hidden">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="rpg-font text-[10px] text-purple-400">EPIC GOALS</h2>
+                <button onclick="toggleModal('goal-modal', true)" class="bg-purple-600 px-3 py-1 rounded">+</button>
+            </div>
+            <div id="goal-list" class="space-y-3"></div>
+        </div>
+
+        <div id="tab-character" class="tab-content hidden space-y-6">
+            <div class="bg-slate-800 p-4 rounded pixel-border">
+                <p class="rpg-font text-[8px] text-green-400 mb-4 uppercase">Annual Mastery</p>
+                <div id="mastery-container" class="space-y-2"></div>
+            </div>
+
+            <div class="bg-slate-800 p-4 rounded pixel-border">
+                <p class="rpg-font text-[8px] text-blue-400 mb-4 uppercase">Skill Radar</p>
+                <canvas id="growthChart"></canvas>
+            </div>
+
+            <div class="bg-slate-800 p-4 rounded pixel-border text-center">
+                <p class="rpg-font text-[8px] text-orange-400 mb-4 uppercase">Weight Tracker (Last 7 Logs)</p>
+                <canvas id="weightChart"></canvas>
+            </div>
+
+            <div class="bg-slate-800 p-4 rounded pixel-border text-center">
+                <p class="rpg-font text-[8px] text-pink-400 mb-4 uppercase">Mood Tracker (Last 7 Logs)</p>
+                <canvas id="moodChart"></canvas>
+            </div>
+        </div>
+
+        <div id="tab-settings" class="tab-content hidden space-y-6">
+            <div class="bg-slate-800 p-4 rounded pixel-border">
+                <p class="rpg-font text-[8px] text-blue-400 mb-4 uppercase">Manage Dailies</p>
+                <input id="new-daily-name" type="text" placeholder="Task Name" class="w-full bg-slate-900 p-2 mb-2 rounded text-sm text-white outline-none">
+                <select id="new-daily-cat" class="w-full bg-slate-900 p-2 mb-4 rounded text-sm text-white outline-none">
+                    <option value="Personal">Personal</option><option value="Work">Work</option><option value="Creative">Creative</option>
+                </select>
+                <button onclick="saveNewDaily()" class="w-full bg-blue-600 py-2 rounded rpg-font text-[8px]">ADD QUEST</button>
+                <div id="settings-daily-list" class="mt-4 space-y-2"></div>
+            </div>
+            <button onclick="clearAllData()" class="w-full bg-red-900/40 py-2 rounded rpg-font text-[8px] text-red-500">WIPE ALL DATA</button>
+        </div>
+    </main>
+
+    <nav class="fixed bottom-0 left-0 right-0 bg-slate-900 border-t-4 border-slate-800 flex justify-around z-[100]">
+        <button onclick="switchTab('dailies')" class="nav-btn flex-1 py-5 text-[7px] rpg-font tab-active" id="nav-dailies">QUESTS</button>
+        <button onclick="switchTab('goals')" class="nav-btn flex-1 py-5 text-[7px] rpg-font text-gray-500" id="nav-goals">GOALS</button>
+        <button onclick="switchTab('character')" class="nav-btn flex-1 py-5 text-[7px] rpg-font text-gray-500" id="nav-character">HERO</button>
+        <button onclick="switchTab('settings')" class="nav-btn flex-1 py-5 text-[7px] rpg-font text-gray-500" id="nav-settings">⚙️</button>
+    </nav>
+
+    <div id="goal-modal" class="hidden fixed inset-0 bg-black/90 z-[200] flex items-center justify-center p-4">
+        <div class="bg-slate-800 p-6 pixel-border w-full max-w-sm">
+            <p class="rpg-font text-[8px] mb-4">NEW EPIC GOAL</p>
+            <input id="g-name" type="text" placeholder="Goal..." class="w-full p-2 mb-2 bg-slate-900 rounded text-white outline-none">
+            <select id="g-cat" class="w-full p-2 mb-2 bg-slate-900 rounded text-white outline-none">
+                <option value="Personal">Personal</option><option value="Work">Work</option><option value="Creative">Creative</option>
+            </select>
+            <input id="g-xp" type="number" placeholder="XP" class="w-full p-2 mb-4 bg-slate-900 rounded text-white outline-none">
+            <div class="flex gap-2">
+                <button onclick="toggleModal('goal-modal', false)" class="flex-1 bg-slate-600 p-2 text-[8px] rpg-font">CANCEL</button>
+                <button onclick="addNewGoal()" class="flex-1 bg-purple-600 p-2 text-[8px] rpg-font">CREATE</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'heroQuest_v4_final';
+        let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+            xp: 0, level: 1, xpToNextLevel: 100, streak: 0, stats: {Personal:10, Work:10, Creative:10},
+            epicGoals: [], customDailies: [],
+            history: {}, 
+            logData: { weight: [], mood: [], labels: [] },
+            completedToday: [], lastCheckInDate: null
+        };
+
+        function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+            document.querySelectorAll('.nav-btn').forEach(b => { b.classList.remove('tab-active', 'text-gray-500'); b.classList.add('text-gray-500'); });
+            document.getElementById('tab-' + tabId).classList.remove('hidden');
+            document.getElementById('nav-' + tabId).classList.add('tab-active');
+            document.getElementById('nav-' + tabId).classList.remove('text-gray-500');
+
+            if(tabId === 'character') { renderMasteryGrid(); initCharts(); }
+            if(tabId === 'settings') renderSettingsDailies();
+            if(tabId === 'dailies') renderQuests();
+            if(tabId === 'goals') renderEpicGoals();
+        }
+
+        function addXP(amount, cat) {
+            state.xp += amount;
+            if(cat) state.stats[cat] += Math.floor(amount/10);
+            while(state.xp >= state.xpToNextLevel) {
+                state.xp -= state.xpToNextLevel;
+                state.level++;
+                state.xpToNextLevel = Math.floor(state.xpToNextLevel * 1.5);
+                alert(`✨ LEVEL UP! Reached Level ${state.level} ✨`);
+            }
+            updateHUD(); save();
+        }
+
+        function logDailyStats() {
+            const w = document.getElementById('log-weight').value;
+            const m = document.getElementById('log-rating').value;
+            const today = new Date().toISOString().split('T')[0];
+
+            if(!w || !m) return alert("Please enter weight and mood!");
+
+            // Update Graph Data (keep last 7 entries)
+            state.logData.weight.push(parseFloat(w));
+            state.logData.mood.push(parseInt(m));
+            state.logData.labels.push(new Date().toLocaleDateString(undefined, {weekday: 'short'}));
+            if(state.logData.weight.length > 7) {
+                state.logData.weight.shift(); state.logData.mood.shift(); state.logData.labels.shift();
+            }
+
+            // Update Mastery Grid status
+            if(!state.history[today]) state.history[today] = {logged: true, questsDone: state.completedToday.length, totalQuests: state.customDailies.length};
+            else state.history[today].logged = true;
+
+            state.streak++;
+            addXP(50, 'Personal');
+            renderQuests();
+        }
+
+        function renderQuests() {
+            const today = new Date().toISOString().split('T')[0];
+            if(state.lastCheckInDate !== today) { state.completedToday = []; state.lastCheckInDate = today; save(); }
+
+            const list = document.getElementById('quest-list');
+            const box = document.getElementById('daily-check-in');
+            if(state.history[today]?.logged) box.classList.add('hidden');
+            else box.classList.remove('hidden');
+
+            list.innerHTML = state.customDailies.map((q, i) => {
+                if(state.completedToday.includes(i)) return '';
+                return `
+                    <div class="bg-slate-800 p-4 pixel-border flex justify-between items-center border-l-4 border-green-500">
+                        <span class="text-xs font-bold">${q.name}</span>
+                        <button onclick="completeDaily(${i}, '${q.cat}')" class="bg-green-600 px-3 py-1 text-[8px] rpg-font">DONE</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function completeDaily(idx, cat) {
+            state.completedToday.push(idx);
+            const today = new Date().toISOString().split('T')[0];
+            if(!state.history[today]) state.history[today] = {logged: false, questsDone: 1, totalQuests: state.customDailies.length};
+            else { state.history[today].questsDone = state.completedToday.length; state.history[today].totalQuests = state.customDailies.length; }
+            addXP(30, cat); renderQuests();
+        }
+
+        function renderMasteryGrid() {
+            const container = document.getElementById('mastery-container');
+            container.innerHTML = '';
+            const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            const year = new Date().getFullYear();
+
+            months.forEach((month, mIdx) => {
+                const row = document.createElement('div');
+                row.className = "flex items-center gap-2";
+                row.innerHTML = `<span class="text-[7px] rpg-font w-8 text-gray-500">${month}</span>`;
+                const grid = document.createElement('div');
+                grid.className = "year-grid flex-1";
+
+                const daysInMonth = new Date(year, mIdx + 1, 0).getDate();
+                for(let d = 1; d <= 31; d++) {
+                    const daySq = document.createElement('div');
+                    daySq.className = "day-sq";
+                    if(d <= daysInMonth) {
+                        const dateStr = `${year}-${String(mIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                        const data = state.history[dateStr];
+                        const isFuture = new Date(dateStr) > new Date();
+                        if(isFuture) daySq.classList.add('status-future');
+                        else if(!data) daySq.classList.add('status-none');
+                        else if(data.logged && data.questsDone >= data.totalQuests) daySq.classList.add('status-full');
+                        else daySq.classList.add('status-partial');
+                    } else { daySq.style.opacity = "0"; }
+                    grid.appendChild(daySq);
+                }
+                row.appendChild(grid);
+                container.appendChild(row);
+            });
+        }
+
+        let charts = {};
+        function initCharts() {
+            const commonOptions = { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { display: false } }, y: { ticks: { color: '#94a3b8' } } } };
+            
+            // Radar
+            if(charts.growth) charts.growth.destroy();
+            charts.growth = new Chart(document.getElementById('growthChart'), { type: 'radar', data: { labels: ['Personal', 'Work', 'Creative'], datasets: [{ data: [state.stats.Personal, state.stats.Work, state.stats.Creative], borderColor: '#60a5fa', backgroundColor: 'rgba(96,165,250,0.2)' }] }, options: { plugins: { legend: { display: false } }, scales: { r: { grid: { color: '#334155' }, ticks: { display: false }, pointLabels: { color: '#94a3b8', font: { family: "'Press Start 2P'", size: 8 } } } } } });
+
+            // Weight
+            if(charts.weight) charts.weight.destroy();
+            charts.weight = new Chart(document.getElementById('weightChart'), { type: 'line', data: { labels: state.logData.labels, datasets: [{ data: state.logData.weight, borderColor: '#fb923c', tension: 0.3 }] }, options: commonOptions });
+
+            // Mood
+            if(charts.mood) charts.mood.destroy();
+            charts.mood = new Chart(document.getElementById('moodChart'), { type: 'bar', data: { labels: state.logData.labels, datasets: [{ data: state.logData.mood, backgroundColor: '#f472b6' }] }, options: { ...commonOptions, scales: { y: { min: 0, max: 10 } } } });
+        }
+
+        function saveNewDaily() {
+            const n = document.getElementById('new-daily-name').value;
+            const c = document.getElementById('new-daily-cat').value;
+            if(!n) return;
+            state.customDailies.push({name: n, cat: c});
+            document.getElementById('new-daily-name').value = '';
+            save(); renderSettingsDailies();
+        }
+
+        function renderSettingsDailies() {
+            document.getElementById('settings-daily-list').innerHTML = state.customDailies.map((d, i) => `<div class="flex justify-between items-center bg-slate-900 p-2 rounded text-[10px] border border-slate-700"><span>${d.name} (${d.cat})</span><button onclick="state.customDailies.splice(${i},1); save(); renderSettingsDailies()" class="text-red-500">✖</button></div>`).join('');
+        }
+
+        function addNewGoal() {
+            const n = document.getElementById('g-name').value;
+            const c = document.getElementById('g-cat').value;
+            const x = parseInt(document.getElementById('g-xp').value);
+            if(!n || !x) return;
+            state.epicGoals.push({name: n, cat: c, xp: x});
+            toggleModal('goal-modal', false); renderEpicGoals(); save();
+        }
+
+        function renderEpicGoals() {
+            document.getElementById('goal-list').innerHTML = state.epicGoals.map((g, i) => `<div class="bg-slate-800 p-4 pixel-border flex justify-between items-center border-l-4 border-purple-500"><div><p class="text-xs font-bold">${g.name}</p><p class="text-[7px] text-purple-400 rpg-font">${g.cat}</p></div><button onclick="state.epicGoals.splice(${i},1); addXP(${g.xp},'${g.cat}'); renderEpicGoals()" class="bg-purple-600 px-3 py-1 text-[8px] rpg-font">CLEAR</button></div>`).join('');
+        }
+
+        function updateHUD() {
+            document.getElementById('level').innerText = state.level;
+            document.getElementById('xp-display').innerText = `${state.xp}/${state.xpToNextLevel} XP`;
+            document.getElementById('xp-bar').style.width = (state.xp/state.xpToNextLevel*100) + "%";
+            document.getElementById('streak-display').innerText = `🔥 ${state.streak}`;
+        }
+        function toggleModal(id, show) { document.getElementById(id).classList.toggle('hidden', !show); }
+        function clearAllData() { if(confirm("Wipe everything?")) { localStorage.clear(); location.reload(); } }
+
+        updateHUD();
+        renderQuests();
+    </script>
+</body>
+</html>
